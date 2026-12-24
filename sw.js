@@ -4,7 +4,7 @@
  * are never buffered or altered by the Service Worker cache.
  */
 
-const CACHE_NAME = "ammerseecut-shell-v4";
+const CACHE_NAME = "ammerseecut-shell-v5";
 
 function scopedUrl(rel) {
   return new URL(rel, self.registration.scope).toString();
@@ -42,7 +42,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith("ammerseecut-shell-") && key !== CACHE_NAME)
             .map((staleKey) => caches.delete(staleKey))
         )
       )

@@ -7,7 +7,10 @@
 const TRANSFORMERS_CDN_URL =
   "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/dist/transformers.min.js";
 
-const PRIMARY_MODEL_ID = "onnx-community/whisper-base";
+const BASE_MODEL_ID = "onnx-community/whisper-base";
+const compactDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator.userAgent) ||
+  (self.navigator.deviceMemory && self.navigator.deviceMemory < 6);
+const PRIMARY_MODEL_ID = compactDevice ? BASE_MODEL_ID : "onnx-community/whisper-small";
 const FALLBACK_MODEL_ID = "onnx-community/whisper-tiny";
 
 let transformersPromise = null;
@@ -73,7 +76,7 @@ async function getTranscriber(onProgress) {
           device: "wasm",
           dtype: {
             encoder_model: "q8",
-            decoder_model_merged: "q4",
+            decoder_model_merged: modelId === "onnx-community/whisper-small" ? "q8" : "q4",
           },
           progress_callback: progressCallback,
         }
@@ -85,6 +88,14 @@ async function getTranscriber(onProgress) {
     try {
       return await tryLoadModel(PRIMARY_MODEL_ID);
     } catch {
+      if (PRIMARY_MODEL_ID !== BASE_MODEL_ID) {
+        fileProgress.clear();
+        try {
+          return await tryLoadModel(BASE_MODEL_ID);
+        } catch {
+          // A smaller cached model may still be available offline.
+        }
+      }
       fileProgress.clear();
       return await tryLoadModel(FALLBACK_MODEL_ID);
     }
