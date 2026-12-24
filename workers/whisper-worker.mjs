@@ -76,7 +76,7 @@ async function getTranscriber(onProgress) {
           device: "wasm",
           dtype: {
             encoder_model: "q8",
-            decoder_model_merged: modelId === "onnx-community/whisper-small" ? "q8" : "q4",
+            decoder_model_merged: modelId === FALLBACK_MODEL_ID ? "q4" : "q8",
           },
           progress_callback: progressCallback,
         }
@@ -145,9 +145,13 @@ self.addEventListener("message", async (event) => {
       percent: 50,
     });
 
+    // Brief context for clips that start mid-speech. Keep the project clock unchanged.
+    const lead = compactDevice ? 0.32 : 0;
+    const padded = lead ? new Float32Array(audio.length + Math.round(lead * 32000)) : audio;
+    if (lead) padded.set(audio, Math.round(lead * 16000));
     let result;
     try {
-      result = await transcriber(audio, {
+      result = await transcriber(padded, {
         language,
         task: "transcribe",
         return_timestamps: "word",
@@ -156,7 +160,7 @@ self.addEventListener("message", async (event) => {
       });
     } catch {
       // Fallback to phrase-level timestamps if word timestamps fail on a specific audio buffer
-      result = await transcriber(audio, {
+      result = await transcriber(padded, {
         language,
         task: "transcribe",
         return_timestamps: true,
@@ -176,8 +180,8 @@ self.addEventListener("message", async (event) => {
             : start + 0.35;
         return {
           text: String(chunk?.text || "").trim(),
-          startSec: Number(start.toFixed(3)),
-          endSec: Number(end.toFixed(3)),
+          startSec: Number(Math.max(0, start - lead).toFixed(3)),
+          endSec: Number(Math.max(0.06, end - lead).toFixed(3)),
         };
       })
       .filter((c) => c.text.length > 0);
