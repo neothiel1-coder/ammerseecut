@@ -10,7 +10,8 @@ const TRANSFORMERS_CDN_URL =
 const BASE_MODEL_ID = "onnx-community/whisper-base";
 const compactDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator.userAgent) ||
   (self.navigator.deviceMemory && self.navigator.deviceMemory < 6);
-const PRIMARY_MODEL_ID = compactDevice ? BASE_MODEL_ID : "onnx-community/whisper-small";
+const preferAccuracy = new URL(self.location.href).searchParams.get("quality") === "high";
+const PRIMARY_MODEL_ID = compactDevice && !preferAccuracy ? BASE_MODEL_ID : "onnx-community/whisper-small";
 const FALLBACK_MODEL_ID = "onnx-community/whisper-tiny";
 
 let transformersPromise = null;
@@ -146,7 +147,7 @@ self.addEventListener("message", async (event) => {
     });
 
     // Brief context for clips that start mid-speech. Keep the project clock unchanged.
-    const lead = compactDevice ? 0.32 : 0;
+    const lead = compactDevice && !preferAccuracy ? 0.32 : 0;
     const padded = lead ? new Float32Array(audio.length + Math.round(lead * 32000)) : audio;
     if (lead) padded.set(audio, Math.round(lead * 16000));
     let result;
